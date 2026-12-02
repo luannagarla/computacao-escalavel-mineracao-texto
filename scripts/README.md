@@ -1,25 +1,54 @@
 # Scripts de experimentos
 
-Pasta reservada para os scripts exigidos no enunciado. **Nada foi implementado
-neste scaffolding.**
+| Script | O que faz |
+|---|---|
+| `preparar_datasets.py` | Baixa o Sentiment140 e o Amazon Reviews (Electronics) e gera 10 CSVs em `data/` (5 tamanhos para cada dataset) |
+| `rodar_experimentos.ps1` | Roda os dois algoritmos em todos os arquivos, 3 vezes cada, e salva os tempos em `results/benchmark.csv` |
+| `gerar_graficos.py` | Gera um gráfico por dataset em `results/graficos/` e a tabela `results/resumo.csv` |
 
-Sugestão de organização:
+## Pré-requisitos
 
-```text
-scripts/
-├── generate_datasets.py   # gera/recorta os datasets sintéticos
-├── run_scalability.sh     # executa cada tamanho e salva os tempos
-└── plot_results.py        # gera os gráficos (tamanho x tempo)
+- Java 21, sbt 1.11.7 (ver README principal)
+- Python 3.10 ou mais novo
+- Bibliotecas Python (instalar uma vez):
+
+```powershell
+pip install "datasets<4" pandas matplotlib
 ```
 
-Boas práticas para os scripts:
+A versão `datasets<4` é necessária porque os dois datasets usam scripts de
+carregamento, que deixaram de ser suportados na versão 4.
 
-- Salvar os resultados brutos em `results/` (ignorado pelo git), em CSV, com
-  colunas como `dataset,algoritmo,tamanho,execucao,tempo_ms` e o ambiente
-  usado (threads, heap, máquina).
-- Rodar cada ponto em uma JVM separada (`sbt "runner/run ..."`), para que a
-  inicialização do Spark não contamine a medição.
-- Repetir cada medição e registrar a mediana (ou todas as execuções) para
-  reduzir ruído.
-- Manter o mesmo `master` (`local[k]`) e o mesmo heap nos dois algoritmos.
-- Não incluir leitura do CSV nem escrita da saída no tempo medido.
+## Como rodar (na raiz do projeto)
+
+Antes do passo 1, baixe pelo navegador o arquivo do Sentiment140 e coloque-o
+(sem descompactar) na pasta `data/`:
+<https://cs.stanford.edu/people/alecmgo/trainingandtestdata.zip>
+O download automático desse arquivo falha por um problema no certificado SSL
+do site de Stanford; pelo navegador funciona normalmente.
+
+```powershell
+# 1. Gerar os dados (precisa de internet; roda uma vez)
+python scripts/preparar_datasets.py
+
+# 2. Rodar os experimentos (demora; não usar o computador durante)
+powershell -ExecutionPolicy Bypass -File scripts/rodar_experimentos.ps1
+
+# 3. Gerar os gráficos
+python scripts/gerar_graficos.py
+```
+
+## Configuração dos experimentos
+
+- **Datasets:** Sentiment140 (tweets, textos curtos) e Amazon Reviews 2023
+  Electronics (título + review, textos longos).
+- **Tamanhos:** 10k, 30k, 50k, 100k e 150k documentos.
+- **Paralelismo:** `local[4]` (4 threads) para os dois algoritmos.
+- **Memória:** `-Xmx4g` para os dois algoritmos (definido no `build.sbt`).
+- **Repetições:** 3 por ponto; o gráfico mostra a média.
+- **Medição:** cada execução roda em uma JVM nova. A criação da
+  `SparkSession` e a leitura do CSV ficam fora do tempo medido (ver
+  `runner/.../BenchmarkApp.scala`).
+
+Os arquivos de `data/` e `results/` não são enviados ao GitHub (estão no
+`.gitignore`).
