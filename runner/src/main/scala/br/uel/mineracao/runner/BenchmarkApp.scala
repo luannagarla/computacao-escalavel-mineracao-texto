@@ -1,30 +1,138 @@
 package br.uel.escalavel.runner
 
+import br.uel.escalavel.TextMiningAlgorithm
+import br.uel.escalavel.countvectorizer.CountVectorizerAlgorithm
+import br.uel.escalavel.io.CsvDocumentReader
+import br.uel.escalavel.spark.SparkSessionFactory
+import br.uel.mineracao.tfidf.TfIdfAlgorithm
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Paths, StandardOpenOption}
+import java.util.Locale
+
 /**
- * Ponto de entrada único dos experimentos.
+ * Ponto de entrada único dos experimentos de escalabilidade.
  *
- * TODO (grupo): implementar o fluxo descrito abaixo. Este arquivo é apenas o
- * esqueleto do runner; ele não contém a medição nem a lógica dos algoritmos.
+ * Uso via sbt:
+ *   sbt "runner/run <algoritmo> <caminho_csv> [master] [arquivo_saida] [coluna_texto]"
  *
- * Fluxo esperado:
- *  1. Ler os argumentos: algoritmo (`countvectorizer` ou `tfidf`), caminho do
- *     CSV, `master` do Spark e, opcionalmente, arquivo de saída.
- *  2. Criar a `SparkSession` com [[br.uel.escalavel.spark.SparkSessionFactory]]
- *     ANTES de qualquer medição.
- *  3. Ler os documentos com [[br.uel.escalavel.io.CsvDocumentReader]] e
- *     materializar a entrada (`cache()` + `count()`) antes do cronômetro.
- *  4. Iniciar o cronômetro, chamar `fitTransform` e forçar uma ação sobre os
- *     vetores (por exemplo, `count()`), pois RDDs são preguiçosos.
- *  5. Parar o cronômetro, escrever o tempo e o resultado no formato comum aos
- *     dois algoritmos e encerrar a sessão.
- *
- * A comparação justa exige que os dois algoritmos usem a mesma `master`
- * (mesmo número de threads) e o mesmo heap.
+ * Exemplos:
+ *   sbt "runner/run tfidf data/dataset1_10k.csv local[4] results/resultados.csv texto"
+ *   sbt "runner/run countvectorizer data/dataset1_10k.csv local[4] results/resultados.csv texto"
  */
 object BenchmarkApp {
 
-  def main(args: Array[String]): Unit =
-    throw new NotImplementedError(
-      "Implemente BenchmarkApp.main: leitura de argumentos, medição e escrita da saída."
+  def main(args: Array[String]): Unit = {
+    if (args.length < 2) {
+      System.err.println(
+        "Uso: BenchmarkApp <algoritmo: countvectorizer|tfidf> <caminho_csv> [master=local[*]] [arquivo_saida=results/benchmark.csv] [coluna_texto=texto]"
+      )
+      sys.exit(1)
+    }
+
+    val algorithmName = args(0).trim.toLowerCase(Locale.ROOT)
+    val csvPath       = args(1).trim
+    val master        = if (args.length >= 3 && args(2).trim.nonEmpty) args(2).trim else "local[*]"
+    val outputPath    = if (args.length >= 4 && args(3).trim.nonEmpty) args(3).trim else "results/benchmark.csv"
+    val textColumn    = if (args.length >= 5 && args(4).trim.nonEmpty) args(4).trim else CsvDocumentReader.DefaultTextColumn
+
+    val algorithm: TextMiningAlgorithm = algorithmName match {
+      case "countvectorizer" | "cv" => new CountVectorizerAlgorithm()
+      case "tfidf" | "tf-idf"       => new TfIdfAlgorithm()
+      case other =>
+        throw new IllegalArgumentException(
+          s"Algoritmo desconhecido: '$other'. Use 'countvectorizer' ou 'tfidf'."
+        )
+    }
+
+    // 1. Cria a SparkSession ANTES de qualquer medição
+    val spark = SparkSessionFactory.local(
+      appName = s"benchmark-${algorithm.name}",
+      master = master,
+      config = Map("spark.ui.enabled" -> "false")
     )
+
+    try {
+      // 2. Lê os documentos e materializa o RDD na memória antes de ligar o cronômetro
+      val documents = CsvDocumentReader
+        .readDocuments(spark, csvPath, textColumn = textColumn)
+        .cache()
+
+      val totalDocs = documents.count()
+      println(s"[INFO] Base '$csvPath' carregada com $totalDocs documentos (master: $master).")
+
+      // 3. Inicia o cronômetro, executa fitTransform e força materialização dos vetores
+      val startTimeNs = System.nanoTime()
+      val result      = algorithm.fitTransform(documents)
+      val totalVecs   = result.vectors.count()
+      val endTimeNs   = System.nanoTime()
+
+      val elapsedMs  = (endTimeNs - startTimeNs) / 1_000_000.0
+      val elapsedSec = elapsedMs / 1000.0
+      val vocabSize  = result.vocabulary.size
+
+      println(f"[RESULTADO] Algoritmo: ${algorithm.name} | Docs: $totalVecs | Vocabulário: $vocabSize | Tempo: $elapsedMs%.2f ms ($elapsedSec%.3f s)")
+
+      // 4. Salva o resultado no CSV de saída (criando o cabeçalho se o arquivo ainda não existir)
+      appendResultCsv(
+        outputPath = outputPath,
+        algorithm = algorithmName,
+        dataset = csvPath,
+        master = master,
+        numDocs = totalVecs,
+        vocabSize = vocabSize,
+        elapsedMs = elapsedMs,
+        elapsedSec = elapsedSec
+      )
+
+      documents.unpersist()
+    } finally {
+      // 5. Encerra a sessão do Spark
+      spark.stop()
+    }
+  }
+
+  private def appendResultCsv(
+      outputPath: String,
+      algorithm: String,
+      dataset: String,
+      master: String,
+      numDocs: Long,
+      vocabSize: Int,
+      elapsedMs: Double,
+      elapsedSec: Double
+  ): Unit = {
+    val path = Paths.get(outputPath)
+    Option(path.getParent).foreach(parent => Files.createDirectories(parent))
+
+    val fileExists = Files.exists(path)
+    val header     = "algoritmo,dataset,master,num_documentos,tamanho_vocabulario,tempo_ms,tempo_s\n"
+    val line       = String.format(
+      Locale.US,
+      "%s,%s,%s,%d,%d,%.2f,%.4f%n",
+      algorithm,
+      dataset,
+      master,
+      java.lang.Long.valueOf(numDocs),
+      java.lang.Integer.valueOf(vocabSize),
+      java.lang.Double.valueOf(elapsedMs),
+      java.lang.Double.valueOf(elapsedSec)
+    )
+
+    if (!fileExists) {
+      Files.write(
+        path,
+        (header + line).getBytes(StandardCharsets.UTF_8),
+        StandardOpenOption.CREATE,
+        StandardOpenOption.APPEND
+      )
+    } else {
+      Files.write(
+        path,
+        line.getBytes(StandardCharsets.UTF_8),
+        StandardOpenOption.CREATE,
+        StandardOpenOption.APPEND
+      )
+    }
+  }
 }
