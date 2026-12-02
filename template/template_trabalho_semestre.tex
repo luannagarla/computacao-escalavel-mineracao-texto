@@ -179,7 +179,55 @@ global e um vetor esparso de contagens para cada documento.
 
 \subsection{Algoritmo 2: TF-IDF (Responsáveis: Guilherme Nascimento Braga e Keila Kaori Horiye)}
 % Detalhe o algoritmo, seus passos e as escolhas de projeto do primeiro algoritmo. Explique explicitamente as decisões tomadas para implementar o paralelismo ou a distribuição (ex: uso de Threads, ExecutorService, ForkJoin ou Spark). 
-\textbf{É com vocês, amigos}
+Semelhante ao CountVectorizer, o Term Frequency - Inverse Document Frequency 
+(TF-IDF) transforma um texto pertencente a um conjunto de documentos 
+em uma representação numérica vetorial. Cada posição do vetor representa um 
+\emph{termo}, e o valor dessa posição é obtido pela multiplicação entre a
+quantidade de vezes que o termo aparece naquele documento (TF) pelo inverso
+da frequência daquele termo no conjunto de documentos (IDF). A implementação
+feita pela grupo utilizou IDF conforme implementado na bibliteca Scikit-Learn \cite{scikit-learn}:
+
+
+$$\text{IDF}(t) = \ln \left( \frac{1 + N}{1 + \text{DF}(t)} \right) + 1$$
+
+Onde N é a quantidade de documentos no conjunto, e DF(t) é o número de documentos
+contendo aquele termo. Essa implementação evita erros de divisão por zero e valores
+explosivos que podem ocorrer quando um conjunto de documentos é muito grande e um
+termo é raro, que levaria DF(t) a tender a zero.
+
+A implementação teve o primeiro passo igual ao CountVectorizer: a partir
+de um conjunto de documentos em formato \texttt{RDD[(idDocumento, texto)]}, padronizar todos
+os termos tratando minúsculas e caracteres separadores com \texttt{flatMap}, que
+transforma os documentos em uma Sequência de termos. Em seguida, usar 
+\texttt{map} para mapear cada palavra para um \texttt{RDD[((idDocumento, palavra), 1)]}.
+Sendo a tupla (idDocumento, palavra) uma chave, reduzimos somando os valores para 
+ter o TF de cada palavra em cada documento. Fazemos o cache desse valor, pois ele
+é utilizado em duas partes diferentes do algoritmo, e assim economizamos um shuffle.
+
+DF(t) é calculado a partir de \texttt{tf} com um \texttt{map} de \texttt{((idDoc, termo), tfValor) => (termo, 1)},
+e \texttt{reduceByKey} somando. Aqui acontece um shuffle no algoritmo, que
+precisa agrupar palavras que estão em documentos diferentes para poder reduzir. Usamos
+em seguida \texttt{collectAsMap} em \texttt{df} para poder calcular o vocabulário 
+(conjunto de termos) e seus índices no vetor esparso de forma unificada. Para isso, pegamos
+as chaves do \texttt{dfMap} (que representam os termos) transformamos em vetor, 
+ordenamos, e transformamos num \texttt{map} do tipo \texttt{termo => índice}.
+
+Para a construção do vetor esparso por cada \emph{working node}, é necessário que 
+esse nó saiba a correspondência de termo => índice e também o valor do IDF 
+daquele termo. Para isso, usamos broadcast dos objetos que representam o vocabulário
+e o IDF. Com isso, os nós trabalhadores podem construir o vetor esparso a partir do
+\texttt{tf} em cache de forma otimizada no quesito de uso de memória e transferência
+de dados.
+
+Por fim, para construção do vetor final, agrupamos os vetores que cada nó trabalhador
+possui por sua chave (idDocumento), ordenamos, e construímos, para cada documento, 
+nosso objeto \texttt{SparseVector} a partir de duas sequências: a de índices e a de valores TD-IDF.
+Finalizamos o algoritmo com um \texttt{leftOuterJoin} com a lista inicial de documentos, mapeando
+documentos vazios para um objeto \texttt{SparseVector} vazio, garantindo que não sejam 
+perdidos.
+
+
+
 
 \section{Setup Experimental}
 

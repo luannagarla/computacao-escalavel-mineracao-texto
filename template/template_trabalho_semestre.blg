@@ -1,50 +1,48 @@
-This is BibTeX, Version 0.99e
+This is BibTeX, Version 0.99d (TeX Live 2023/Debian)
 Capacity: max_strings=200000, hash_size=200000, hash_prime=170003
 The top-level auxiliary file: template_trabalho_semestre.aux
-Reallocating 'name_of_file' (item size: 1) to 8 items.
 The style file: apalike.bst
-Reallocating 'name_of_file' (item size: 1) to 12 items.
 Database file #1: referencias.bib
 Warning--empty journal in alves2024detecccao
-You've used 1 entry,
+You've used 2 entries,
             1935 wiz_defined-function locations,
-            476 strings with 3866 characters,
-and the built_in function-call counts, 281 in all, are:
-= -- 24
-> -- 7
-< -- 1
-+ -- 2
-- -- 2
-* -- 18
-:= -- 57
-add.period$ -- 2
-call.type$ -- 1
-change.case$ -- 6
-chr.to.int$ -- 1
-cite$ -- 2
-duplicate$ -- 13
-empty$ -- 21
-format.name$ -- 3
-if$ -- 50
+            483 strings with 3996 characters,
+and the built_in function-call counts, 693 in all, are:
+= -- 68
+> -- 20
+< -- 2
++ -- 6
+- -- 6
+* -- 52
+:= -- 127
+add.period$ -- 5
+call.type$ -- 2
+change.case$ -- 12
+chr.to.int$ -- 2
+cite$ -- 3
+duplicate$ -- 27
+empty$ -- 52
+format.name$ -- 9
+if$ -- 132
 int.to.chr$ -- 1
 int.to.str$ -- 0
-missing$ -- 1
-newline$ -- 7
-num.names$ -- 3
-pop$ -- 7
+missing$ -- 2
+newline$ -- 12
+num.names$ -- 6
+pop$ -- 10
 preamble$ -- 1
-purify$ -- 6
+purify$ -- 12
 quote$ -- 0
-skip$ -- 12
+skip$ -- 24
 stack$ -- 0
-substring$ -- 12
-swap$ -- 0
+substring$ -- 55
+swap$ -- 1
 text.length$ -- 0
 text.prefix$ -- 0
 top$ -- 0
-type$ -- 6
+type$ -- 12
 warning$ -- 1
-while$ -- 2
+while$ -- 6
 width$ -- 0
-write$ -- 12
+write$ -- 25
 (There was 1 warning)
