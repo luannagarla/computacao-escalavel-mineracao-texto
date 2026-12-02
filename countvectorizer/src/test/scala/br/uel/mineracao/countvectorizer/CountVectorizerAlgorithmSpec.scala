@@ -149,4 +149,29 @@ class CountVectorizerAlgorithmSpec extends AnyFunSuite with BeforeAndAfterAll {
       )
     )
   }
+
+  test("teste com texto vazio") {
+    val documents = sparkContext.parallelize(
+      Seq(
+        (1L, "")
+      )
+    )
+
+    val algorithm = new CountVectorizerAlgorithm()
+    val result = algorithm.fitTransform(documents)
+
+    assert(result.vocabulary.terms.mkString(", ") == "")
+  }
+
+  // test("teste com texto vazio") {
+  //   val documents = sparkContext.parallelize(
+  //     Seq(
+  //       (1L, null)
+  //     )
+  //   )
+
+  //   val algorithm = new CountVectorizerAlgorithm()
+  //   val result = algorithm.fitTransform(documents)
+  //   println("Vocabulário vazio: " + result)
+  // }
 }
