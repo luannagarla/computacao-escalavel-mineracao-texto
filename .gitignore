@@ -13,7 +13,6 @@ project/project/
 # Dados e resultados (grandes demais para o git)
 data/*
 !data/README.md
-results/*
 !results/.gitkeep
 scripts/output/
 
