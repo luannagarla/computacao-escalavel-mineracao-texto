@@ -3,7 +3,7 @@
 \providecommand\pbs@newkey[2]{}
 \providecommand\pbs@seq@push@cx[2]{}
 \providecommand\@anim@newkey[2]{}
-\providecommand\babel@aux[2]{}
+\providecommand \babel@aux [2]{\global \let \babel@toc \@gobbletwo }
 \@nameuse{bbl@beforestart}
 \catcode `"\active 
 \providecommand\hyper@newdestlabel[2]{}
@@ -17,13 +17,28 @@
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.1}Algoritmo 1: CountVectorizer (Responsáveis: Gabriela Vitoria Vieira e Luanna Garla)}{1}{subsection.2.1}\protected@file@percent }
 \citation{scikit-learn}
 \@writefile{toc}{\contentsline {subsection}{\numberline {2.2}Algoritmo 2: TF-IDF (Responsáveis: Guilherme Nascimento Braga e Keila Kaori Horiye)}{2}{subsection.2.2}\protected@file@percent }
+\citation{go2009twitter}
+\citation{hou2024amazon}
 \@writefile{toc}{\contentsline {section}{\numberline {3}Setup Experimental}{3}{section.3}\protected@file@percent }
 \@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Datasets Escolhidos}{3}{subsection.3.1}\protected@file@percent }
-\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Linguagem e Configuração do Ambiente}{3}{subsection.3.2}\protected@file@percent }
-\@writefile{toc}{\contentsline {section}{\numberline {4}Análise de Escalabilidade}{3}{section.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Características dos dois datasets no recorte de 150 mil documentos.}}{4}{table.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{tab:datasets}{{1}{4}{Características dos dois datasets no recorte de 150 mil documentos}{table.caption.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2}Linguagem e Configuração do Ambiente}{4}{subsection.3.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Análise de Escalabilidade}{4}{section.4}\protected@file@percent }
+\newlabel{fig:escalabilidade-sentiment}{{1a}{5}{Sentiment140 (textos curtos)}{figure.caption.2}{}}
+\newlabel{sub@fig:escalabilidade-sentiment}{{a}{5}{Sentiment140 (textos curtos)}{figure.caption.2}{}}
+\newlabel{fig:escalabilidade-amazon}{{1b}{5}{Amazon Electronics (textos longos)}{figure.caption.2}{}}
+\newlabel{sub@fig:escalabilidade-amazon}{{b}{5}{Amazon Electronics (textos longos)}{figure.caption.2}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Tempo médio de execução do CountVectorizer e do TF-IDF com uma partição (linha tracejada) e quatro partições (linha contínua), em função do número de documentos, para os dois datasets. Cada ponto é a média de três execuções; o tempo medido inclui o \texttt  {fitTransform} e a contagem final dos vetores.}}{5}{figure.caption.2}\protected@file@percent }
+\newlabel{fig:escalabilidade}{{1}{5}{Tempo médio de execução do CountVectorizer e do TF-IDF com uma partição (linha tracejada) e quatro partições (linha contínua), em função do número de documentos, para os dois datasets. Cada ponto é a média de três execuções; o tempo medido inclui o \texttt {fitTransform} e a contagem final dos vetores}{figure.caption.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Tempos médios (s) e \textit  {speedup} com quatro partições (média de três execuções).}}{6}{table.caption.3}\protected@file@percent }
+\newlabel{tab:tempos}{{2}{6}{Tempos médios (s) e \textit {speedup} com quatro partições (média de três execuções)}{table.caption.3}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {5}Conclusões}{6}{section.5}\protected@file@percent }
 \bibstyle{apalike}
 \bibdata{referencias}
 \bibcite{alves2024detecccao}{Alves, 2024}
+\bibcite{go2009twitter}{Go et~al., 2009}
+\bibcite{hou2024amazon}{Hou et~al., 2024}
 \bibcite{scikit-learn}{Pedregosa et~al., 2011}
-\@writefile{toc}{\contentsline {section}{\numberline {5}Conclusões}{4}{section.5}\protected@file@percent }
-\gdef \@abspage@last{4}
+\gdef \@abspage@last{7}

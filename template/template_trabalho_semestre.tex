@@ -31,7 +31,7 @@
 \usepackage{lmodern}
 \usepackage{mdframed}
 \usepackage{multicol}
-\usepackage{graphicx} % Required for inserting 
+\usepackage{graphicx}
 \usepackage{listings}
 \usepackage{enumitem}
 \usepackage[T1]{fontenc}
@@ -46,8 +46,6 @@
     linkcolor=blue,
     urlcolor=blue
 }
-
-
 
 \usepackage{geometry}
 \geometry{a4paper,
@@ -127,22 +125,22 @@
 \begin{document}
 
 \begin{center}
-    \Large\textbf{Relatório Final: Projeto Prático de Processamento Paralelo e Distribuído}\\
-    \textbf{Integrantes: Gabriela Vitoria Vieira, Guilherme Nascimento Braga, Keila Kaori Horiye, Luanna Garla
-    }
+	\Large\textbf{Relatório Final: Projeto Prático de Processamento Paralelo e Distribuído}\\
+	\textbf{Integrantes: Gabriela Vitoria Vieira, Guilherme Nascimento Braga, Keila Kaori Horiye, Luanna Garla
+	}
 \end{center}
 
 
 \section{Introdução}
 % Escreva aqui uma breve introdução sobre a tarefa de Ciência de Dados escolhida e uma visão geral dos dois algoritmos selecionados para o estudo comparativo.
 
-A mineração de texto é o processo de extrair informações e padrões úteis a partir de dados textuais não estruturados. Para isso ser possível, o algoritmo combina estatística, aprendizado de máquina e processamento de linguagem natural para transformar documentos em estruturas que possam ser utilizadas por algoritmos computacionais.  
+A mineração de texto é o processo de extrair informações e padrões úteis a partir de dados textuais não estruturados. Para isso ser possível, o algoritmo combina estatística, aprendizado de máquina e processamento de linguagem natural para transformar documentos em estruturas que possam ser utilizadas por algoritmos computacionais.
 
 O presente projeto tem como objetivo estudar e implementar dois algoritmos de mineração textual: CountVectorizer e TF-IDF, utilizando a linguagem Scala e o framework Apache Spark. As implementações foram estruturadas para utilizar operações sobre RDDs (\textit{Resilient Distributed Datasets}), para ser possível paralelizar os dados.
 
 O CountVectorizer é uma contagem simples de frequência de palavras em determinado texto. Ele cria uma matriz onde cada coluna representa uma palavra do vocabulário e cada linha representa um documento. Enquanto o TF-IDF, não apenas conta a frequência, mas também atribui um peso estatístico para cada palavra.
 
-Além de implementar os algoritmos, o projeto propõe analisar o comportamento de ambos perante grande volume de dados, observando os custos computacionais e possibilidades de escalabilidade. 
+Além de implementar os algoritmos, o projeto propõe analisar o comportamento de ambos perante grande volume de dados, observando os custos computacionais e possibilidades de escalabilidade.
 
 \section{Algoritmos Implementados}
 
@@ -154,21 +152,21 @@ O CountVectorizer é utilizado para transformar textos em representações numé
 
 A primeira etapa do algoritmo consiste no processo de padronização, em que todas as palavras são convertidas para letras minúsculas e os caracteres utilizados como separadores são tratados durante a tokenização. Após essa etapa, é construído um vocabulário global contendo todos os termos distintos encontrados nos documentos. Em seguida, é realizada a contagem de cada palavra em cada documento, resultando em um vetor numérico para cada texto.
 
-Para evitar armazenar grandes quantidade de valores iguais a zero, a implementação utiliza vetores esparsos que armazenam apenas os índices e valores dos termos que realmente aparecem em cada documento. 
+Para evitar armazenar grandes quantidade de valores iguais a zero, a implementação utiliza vetores esparsos que armazenam apenas os índices e valores dos termos que realmente aparecem em cada documento.
 
 Para explorar o processamento paralelo, foram utilizadas transformações e operações do Apache Spark sobre RDDs:
 
 \begin{itemize}
 	\item \texttt{flatMap}: realiza a tokenização e gera os
-	pares de identificador do documento e termo;
+	      pares de identificador do documento e termo;
 	\item \texttt{map}: transforma os dados em estruturas
-	adequadas para a contagem;
+	      adequadas para a contagem;
 	\item \texttt{reduceByKey}: agrupa os termos iguais e
-	soma suas ocorrências;
+	      soma suas ocorrências;
 	\item \texttt{distinct}: identifica os termos únicos
-	que formarão o vocabulário;
+	      que formarão o vocabulário;
 	\item \texttt{groupByKey}: reúne as contagens dos termos
-	pertencentes a cada documento.
+	      pertencentes a cada documento.
 \end{itemize}
 
 Uma decisão importante foi utilizar \textit{broadcast} para disponibilizar o índice do vocabulário aos executores, evitando o envio repetido dessa estrutura em cada operação.
@@ -179,16 +177,16 @@ global e um vetor esparso de contagens para cada documento.
 
 \subsection{Algoritmo 2: TF-IDF (Responsáveis: Guilherme Nascimento Braga e Keila Kaori Horiye)}
 % Detalhe o algoritmo, seus passos e as escolhas de projeto do primeiro algoritmo. Explique explicitamente as decisões tomadas para implementar o paralelismo ou a distribuição (ex: uso de Threads, ExecutorService, ForkJoin ou Spark). 
-Semelhante ao CountVectorizer, o Term Frequency - Inverse Document Frequency 
-(TF-IDF) transforma um texto pertencente a um conjunto de documentos 
-em uma representação numérica vetorial. Cada posição do vetor representa um 
+Semelhante ao CountVectorizer, o Term Frequency - Inverse Document Frequency
+(TF-IDF) transforma um texto pertencente a um conjunto de documentos
+em uma representação numérica vetorial. Cada posição do vetor representa um
 \emph{termo}, e o valor dessa posição é obtido pela multiplicação entre a
 quantidade de vezes que o termo aparece naquele documento (TF) pelo inverso
 da frequência daquele termo no conjunto de documentos (IDF). A implementação
 feita pela grupo utilizou IDF conforme implementado na bibliteca Scikit-Learn \cite{scikit-learn}:
 
 
-$$\text{IDF}(t) = \ln \left( \frac{1 + N}{1 + \text{DF}(t)} \right) + 1$$
+$$\text{IDF}(t) = \ln \left( \frac{1 + N}{1 + \text{DF}(t)} \right)$$
 
 Onde N é a quantidade de documentos no conjunto, e DF(t) é o número de documentos
 contendo aquele termo. Essa implementação evita erros de divisão por zero e valores
@@ -198,77 +196,147 @@ termo é raro, que levaria DF(t) a tender a zero.
 A implementação teve o primeiro passo igual ao CountVectorizer: a partir
 de um conjunto de documentos em formato \texttt{RDD[(idDocumento, texto)]}, padronizar todos
 os termos tratando minúsculas e caracteres separadores com \texttt{flatMap}, que
-transforma os documentos em uma Sequência de termos. Em seguida, usar 
-\texttt{map} para mapear cada palavra para um \texttt{RDD[((idDocumento, palavra), 1)]}.
-Sendo a tupla (idDocumento, palavra) uma chave, reduzimos somando os valores para 
-ter o TF de cada palavra em cada documento. Fazemos o cache desse valor, pois ele
-é utilizado em duas partes diferentes do algoritmo, e assim economizamos um shuffle.
+transforma os documentos em uma Sequência de termos. Em seguida, usar
+\texttt{map} para mapear cada termo para um \texttt{RDD[((idDocumento, termo), 1)]}.
+Sendo a tupla (idDocumento, termo) uma chave, reduzimos somando os valores com
+\texttt{reduceByKey(\_+\_)} para
+ter o TF de cada termo em cada documento. Fazemos o cache desse valor, pois ele
+é utilizado em outra parte do algoritmo, e assim economizamos um shuffle.
 
 DF(t) é calculado a partir de \texttt{tf} com um \texttt{map} de \texttt{((idDoc, termo), tfValor) => (termo, 1)},
 e \texttt{reduceByKey} somando. Aqui acontece um shuffle no algoritmo, que
-precisa agrupar palavras que estão em documentos diferentes para poder reduzir. Usamos
-em seguida \texttt{collectAsMap} em \texttt{df} para poder calcular o vocabulário 
+precisa agrupar termos que estão em documentos diferentes para poder reduzir. Usamos
+em seguida \texttt{collectAsMap} em \texttt{df} para poder calcular o vocabulário
 (conjunto de termos) e seus índices no vetor esparso de forma unificada. Para isso, pegamos
-as chaves do \texttt{dfMap} (que representam os termos) transformamos em vetor, 
+as chaves do \texttt{dfMap} (que representam os termos) transformamos em vetor,
 ordenamos, e transformamos num \texttt{map} do tipo \texttt{termo => índice}.
 
-Para a construção do vetor esparso por cada \emph{working node}, é necessário que 
-esse nó saiba a correspondência de termo => índice e também o valor do IDF 
+Para a construção do vetor esparso por cada \emph{working node}, é necessário que
+esse nó saiba a correspondência de termo => índice e também o valor do IDF
 daquele termo. Para isso, usamos broadcast dos objetos que representam o vocabulário
 e o IDF. Com isso, os nós trabalhadores podem construir o vetor esparso a partir do
 \texttt{tf} em cache de forma otimizada no quesito de uso de memória e transferência
 de dados.
 
 Por fim, para construção do vetor final, agrupamos os vetores que cada nó trabalhador
-possui por sua chave (idDocumento), ordenamos, e construímos, para cada documento, 
+possui por sua chave (idDocumento), ordenamos, e construímos, para cada documento,
 nosso objeto \texttt{SparseVector} a partir de duas sequências: a de índices e a de valores TD-IDF.
 Finalizamos o algoritmo com um \texttt{leftOuterJoin} com a lista inicial de documentos, mapeando
-documentos vazios para um objeto \texttt{SparseVector} vazio, garantindo que não sejam 
+documentos vazios para um objeto \texttt{SparseVector} vazio, garantindo que não sejam
 perdidos.
-
-
 
 
 \section{Setup Experimental}
 
 \subsection{Datasets Escolhidos}
 % Descreva os dois datasets utilizados nos testes (origem dos dados, se são reais ou sintéticos, características e distribuições). Lembre-se que o tamanho deve variar no intervalo recomendado (de 10.000 a 150.000 pontos, com aumentos graduais, ex: passo de 20k em 20k).
-\textbf{Não sei muito bem o que falar nessa parte.
-}
+Foram utilizados dois datasets reais, escolhidos por apresentarem distribuições de texto contrastantes: o \textit{Sentiment140} \cite{go2009twitter}, formado por tweets curtos e variados, e o \textit{Amazon Reviews 2023 -- Electronics} \cite{hou2024amazon}, formado por avaliações longas de produtos. Para cada dataset, foram gerados cinco recortes com 10.000, 30.000, 50.000, 100.000 e 150.000 documentos. Os recortes são aninhados (o de 10 mil é um subconjunto do de 30 mil, e assim por diante), de modo que o aumento do volume ocorre pela adição de novos documentos sem alterar a partição anterior. No Sentiment140, o arquivo original foi embaralhado com semente fixa (42) antes do recorte; no Amazon, o recorte corresponde aos primeiros 150 mil registros válidos lidos sequencialmente (em \textit{streaming}) do conjunto no Hugging Face, sem baixar o dataset completo. A tabela abaixo mostra um resumo das principais características dos datasets.\footnote{\raggedright Arquivos originais disponíveis em \url{https://cs.stanford.edu/people/alecmgo/trainingandtestdata.zip} e \url{https://huggingface.co/datasets/McAuley-Lab/Amazon-Reviews-2023}.}
+
+
+\begin{table}[H]
+	\centering
+	\small
+	\caption{Características dos dois datasets no recorte de 150 mil documentos.}
+	\label{tab:datasets}
+	\begin{tabular}{lrr}
+		\toprule
+		Característica                 & Sentiment140 & Amazon Electronics \\
+		\midrule
+		Tipo de texto                  & tweets       & título + avaliação \\
+		Caracteres (média / mediana)   & 73 / 68      & 390 / 208          \\
+		Palavras (média / mediana)     & 13,2 / 12    & 72,0 / 39          \\
+		Vocabulário (termos distintos) & 128.048      & 68.619             \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+
 \subsection{Linguagem e Configuração do Ambiente}
-% Informe a linguagem utilizada (Java ou Scala/Spark) e descreva o ambiente de hardware e software utilizado para os testes (número de núcleos/cores da CPU, limite de memória alocado para a JVM). 
-O projeto foi desenvolvido utilizando a linguagem Scala, com o framework Apache Spark para o processamento dos dados.
+O projeto foi desenvolvido em Scala 2.13.18, com Apache Spark 4.1.2 (\texttt{spark-core} e \texttt{spark-sql}), Java OpenJDK 21.0.13.1 e sbt 1.11.7 para gerenciamento de dependências e compilação. O Java 21 foi adotado porque o Spark 4.1.2 não é compatível com o Java 24, que é a versão padrão da máquina; o script de execução seleciona automaticamente um JDK 17/21 antes de iniciar os testes.
 
-O ambiente utiliza Scala 2.13.18, Apache Spark 4.1.2, Java JDK 21 e sbt 1.11.7 para gerenciamento das dependências e compilação do projeto.
+Os experimentos foram executados em um notebook ASUS Vivobook X7600PC, equipado com processador Intel Core i7-11370H de 11ª geração (4 núcleos físicos, 8 threads, 3,30 GHz de frequência base e até 4,80 GHz em turbo, com 12 MiB de cache L3), 16 GB de memória RAM (15,3 GiB visíveis ao sistema operacional) e SSD NVMe de 1 TB (SK hynix HFM001TD3JX013N). O sistema operacional utilizado foi o Ubuntu 24.04.5 LTS, kernel 7.0.0-44-generic, em arquitetura x86\_64. O Spark rodou em modo \texttt{local[4]}, com até 4 threads (metade dos 8 threads lógicos do processador), e a JVM foi limitada a 4 GB de heap (\texttt{-Xmx4g}).
 
-O processamento é realizado localmente, utilizando a infraestrutura do Spark paraq distribuir as operações entre as partições dos RDDs. A memória máxima configurada para a JVM é de 4 GB.
-
-\textbf{Falta ainda descrever o ambiente de hardware e software utilizado para os testes.}
+Cada execução leu o CSV, materializou o RDD de documentos com \texttt{cache()} e contou os documentos antes de iniciar o cronômetro. Assim, o tempo medido inclui apenas o \texttt{fitTransform} e a materialização final dos vetores (\texttt{result.vectors.count()}), ficando de fora a inicialização da SparkSession, a leitura do CSV e a contagem inicial. Como o processamento ocorreu em modo local, não houve comunicação de rede entre nós; os dados e os arquivos temporários de shuffle permaneceram no SSD da máquina.
 
 \section{Análise de Escalabilidade}
 % Apresente os gráficos comparativos (Tamanho do Dataset vs. Tempo de Execução) para cada dataset. Analise o comportamento das duas linhas/séries correspondentes aos algoritmos. Discuta os gargalos observados e relate se os resultados condizem com a teoria ou com o esperado para a arquitetura paralela escolhida.
 
-A análise de escalabilidade tem como objetivo observar
-o comportamento dos algoritmos conforme ocorre o aumento
-da quantidade de documentos processados. Para isso, a proposta experimental considera diferentes volumes de dados, permitindo avaliar o crescimento do tempo de execução e identificar possíveis gargalos computacionais.
+A Figura~\ref{fig:escalabilidade} compara o tempo médio de execução com uma e com quatro partições (média de três execuções, incluindo o \texttt{fitTransform} e a contagem final dos vetores). A linha tracejada representa a execução original, com uma partição, na qual o CSV lido com \texttt{multiLine=true} e a ausência de \texttt{spark.default.parallelism} mantinham uma tarefa por estágio; a linha contínua representa a execução com quatro partições. Em 150 mil documentos, o Sentiment140 cai de 14,32 s para 7,09 s no CountVectorizer e de 14,99 s para 7,31 s no TF-IDF (cerca de 2,0 vezes); no Amazon, cai de 49,21 s para 19,90 s e de 57,05 s para 21,39 s (2,47 e 2,67 vezes, respectivamente). O ganho cresce com o volume: em 10 mil documentos fica entre 1,15 e 1,52 vezes, pois o custo fixo e o overhead de paralelização pesam mais em bases pequenas. A Tabela~\ref{tab:tempos} detalha os tempos e o \textit{speedup} em cada tamanho.
 
-\textbf{necessário escrever mais}
+Em 150 mil, o ganho de 2,0 a 2,7 vezes com quatro threads fica abaixo do ideal de 4 vezes, como esperado: a coleta do vocabulário no driver, o broadcast e as etapas de shuffle continuam parcialmente seriais. Os algoritmos têm comportamento semelhante; no Amazon, o TF-IDF é ligeiramente mais lento em 150 mil (21,39 s contra 19,90 s) porque um bloco do RDD \texttt{tf} não cabe no cache, o que também aumenta a variabilidade. Ainda assim, a configuração com quatro partições supera a forma sequencial e confirma que o ganho é real e cresce com o tamanho do dataset.
+
+\begin{figure}[H]
+	\centering
+	\begin{subfigure}{\textwidth}
+		\centering
+		\includegraphics[width=0.88\textwidth]{../results/graficos/escalabilidade_sentiment140.png}
+		\caption{Sentiment140 (textos curtos).}
+		\label{fig:escalabilidade-sentiment}
+	\end{subfigure}
+
+	\vspace{0.4em}
+
+	\begin{subfigure}{\textwidth}
+		\centering
+		\includegraphics[width=0.88\textwidth]{../results/graficos/escalabilidade_amazon_electronics.png}
+		\caption{Amazon Electronics (textos longos).}
+		\label{fig:escalabilidade-amazon}
+	\end{subfigure}
+	\caption{Tempo médio de execução do CountVectorizer e do TF-IDF com uma partição (linha tracejada) e quatro partições (linha contínua), em função do número de documentos, para os dois datasets. Cada ponto é a média de três execuções; o tempo medido inclui o \texttt{fitTransform} e a contagem final dos vetores.}
+	\label{fig:escalabilidade}
+\end{figure}
+
+\begin{table}[H]
+	\centering
+	\footnotesize
+	\setlength{\tabcolsep}{4pt}
+	\renewcommand{\arraystretch}{0.92}
+	\caption{Tempos médios (s) e \textit{speedup} com quatro partições (média de três execuções).}
+	\label{tab:tempos}
+	\begin{tabular}{llrrrrrr}
+		\toprule
+		\multirow{2}{*}{Dataset} & \multirow{2}{*}{Docs} & \multicolumn{3}{c}{CountVectorizer} & \multicolumn{3}{c}{TF-IDF}                                                           \\
+		\cmidrule(lr){3-5} \cmidrule(lr){6-8}
+		                         &                       & 1 part.                             & 4 part.                    & \textit{Speedup} & 1 part. & 4 part. & \textit{Speedup} \\
+		\midrule
+		\multirow{5}{*}{Sentiment140}
+		                         & 10k                   & 2,10                                & 1,82                       & 1,15$\times$     & 2,08    & 1,61    & 1,29$\times$     \\
+		                         & 30k                   & 3,92                                & 2,99                       & 1,31$\times$     & 4,13    & 2,75    & 1,50$\times$     \\
+		                         & 50k                   & 5,55                                & 3,59                       & 1,55$\times$     & 5,56    & 3,51    & 1,58$\times$     \\
+		                         & 100k                  & 9,89                                & 5,41                       & 1,83$\times$     & 10,20   & 5,36    & 1,90$\times$     \\
+		                         & 150k                  & 14,32                               & 7,09                       & 2,02$\times$     & 14,99   & 7,31    & 2,05$\times$     \\
+		\midrule
+		\multirow{5}{*}{Amazon}
+		                         & 10k                   & 4,29                                & 2,98                       & 1,44$\times$     & 4,37    & 2,88    & 1,52$\times$     \\
+		                         & 30k                   & 11,77                               & 5,76                       & 2,04$\times$     & 11,41   & 5,64    & 2,02$\times$     \\
+		                         & 50k                   & 16,13                               & 7,46                       & 2,16$\times$     & 15,91   & 7,56    & 2,11$\times$     \\
+		                         & 100k                  & 33,49                               & 13,04                      & 2,57$\times$     & 31,61   & 13,52   & 2,34$\times$     \\
+		                         & 150k                  & 49,21                               & 19,90                      & 2,47$\times$     & 57,05   & 21,39   & 2,67$\times$     \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
 
 \section{Conclusões}
 % Resuma as principais conclusões obtidas a partir dos experimentos práticos. Comente qual dos algoritmos apresentou melhor desempenho e escalabilidade sob diferentes volumes de dados. Aponte limitações da implementação atual e sugira possíveis melhorias ou trabalhos futuros.
 
-O desenvolvimento deste projeto permitiu explorar a aplicação de técnicas de mineração de texdto utilizando a linguagem Scala e o framework Apache Spark.
+O desenvolvimento deste trabalho permitiu aplicar, na prática, técnicas de mineração de texto em grande escala usando Scala e Apache Spark. Com a implementação do CountVectorizer e do TF-IDF sobre RDDs, foi possível entender todo o fluxo de transformação de textos em vetores numéricos, desde a tokenização e construção do vocabulário até o cálculo de frequências e pesos.
 
-A implementação dos algoritmos CountVectorizer e TF-IDF possibilitaram compreender como documentos textuais podem ser transformados em representações numéricas por meio de tokenização, construção de vocabulário e contagens de termos e relevância.
+Nos testes realizados, os dois algoritmos apresentaram comportamento parecido: o tempo de execução cresceu de forma proporcional ao número de documentos, sendo maior no \textit{Amazon Electronics} (textos longos) do que no \textit{Sentiment140} (tweets curtos). Comparando os métodos, o CountVectorizer foi um pouco mais rápido nos volumes maiores (19,90 s contra 21,39 s no Amazon com 150 mil documentos e 4 partições), porque o TF-IDF precisa de uma etapa extra para calcular o DF, contar o total de documentos e aplicar o IDF. Ainda assim, o uso de \texttt{cache()} e \textit{broadcast} manteve pequena a diferença entre os dois.
 
-Também foi possível explorar conceitos de computação escalável, como RDDs, transformações, agregações e distribuição de operações entre partições.
+A execução paralela com 4 partições trouxe ganhos claros conforme o volume de dados aumentou. Em bases pequenas (10 mil documentos), o ganho foi modesto (de 1,15$\times$ a 1,52$\times$), já que o custo de gerenciar as tarefas do Spark pesa mais. Já em 150 mil documentos, o processamento ficou cerca de 2$\times$ mais rápido no \textit{Sentiment140} e entre 2,47$\times$ e 2,67$\times$ mais rápido no \textit{Amazon Electronics}.
 
-\textbf{necessário escrever mais}
+Por fim, o projeto também evidenciou algumas limitações e pontos de melhoria para trabalhos futuros:
+\begin{itemize}
+	\item \textbf{Memória no \textit{driver}:} a coleta do vocabulário e do mapa de DF no \textit{driver} (\texttt{collect()} e \texttt{collectAsMap()}) pode virar um gargalo se o vocabulário crescer muito.
+	\item \textbf{Custo do \texttt{groupByKey()}:} substituir o \texttt{groupByKey()} por operações com agregação parcial (como \texttt{aggregateByKey()}) pode reduzir o uso de memória durante o \textit{shuffle}.
+	\item \textbf{Pré-processamento e ambiente:} adicionar remoção de \textit{stopwords} e filtragem de palavras raras ajudaria a diminuir o vocabulário, além de testar o código em um \textit{cluster} Spark distribuído em mais de uma máquina.
+\end{itemize}
 
 \section*{Declaração de Uso de IA}
 % Declare explicitamente se a Inteligência Artificial foi utilizada no projeto (conforme as regras da disciplina: permitida apenas para leitura inicial de arquivos, scripts de automação de testes e plots de resultados). 
-A Inteligência Artificial foi utilizada como ferramenta de apoio na estruturação inicial do projeto, auxiliando na organização das pastas, arquivos e definição das assinaturas dos métodos e interfaces das classes.
-A implementação lógica dos algoritmos e testes foi realizada pelos integrantes do grupo.
+A Inteligência Artificial foi utilizada como ferramenta de apoio na estruturação inicial do projeto, auxiliando na organização das pastas, arquivos e definição das assinaturas dos métodos e interfaces das classes. Também foi utilizada como apoio para geração dos gráficos, scripts de \emph{benchmark} e tabelas em TeX. Todo o conteúdo gerado por IA foi revisado pelos integrantes do grupo, que assumem total responsabilidade pela sua validade e veracidade.
+A implementação dos algoritmos e testes foi realizada integralmente pelos integrantes do grupo.
 
 \bibliographystyle{apalike}
 \bibliography{referencias}

@@ -5,6 +5,16 @@ Alves, K.~C. (2024).
 \newblock Detec{\c{c}}{\~a}o de coment{\'a}rios ofensivos na rede social
   youtube.
 
+\bibitem[Go et~al., 2009]{go2009twitter}
+Go, A., Bhayani, R., and Huang, L. (2009).
+\newblock Twitter sentiment classification using distant supervision.
+\newblock {CS224N} project report, Stanford University.
+
+\bibitem[Hou et~al., 2024]{hou2024amazon}
+Hou, Y., Li, J., He, Z., Yan, A., Chen, X., and McAuley, J. (2024).
+\newblock Bridging language and items for retrieval and recommendation.
+\newblock {\em arXiv preprint arXiv:2403.03952}.
+
 \bibitem[Pedregosa et~al., 2011]{scikit-learn}
 Pedregosa, F. et~al. (2011).
 \newblock Scikit-learn: Machine learning in {P}ython.
