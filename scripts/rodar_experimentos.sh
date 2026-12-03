@@ -8,9 +8,12 @@
 #   ./scripts/rodar_experimentos.sh
 #
 # Variaveis opcionais (uteis para um teste rapido):
-#   MASTER=local[4] REPETICOES=1 DATASETS="sentiment140" \
+#   MASTER=local[4] PARTICOES=4 REPETICOES=1 DATASETS="sentiment140" \
 #   TAMANHOS="10k 30k" ALGORITMOS="countvectorizer tfidf" \
 #   ./scripts/rodar_experimentos.sh
+#
+# PARTICOES define o número de partições do RDD de documentos e o
+# spark.default.parallelism. Use 1 para reproduzir a execução sequencial antiga.
 #
 # Antes de rodar: gerar os dados com
 #   .venv/bin/python scripts/preparar_datasets.py
@@ -22,12 +25,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
 
 MASTER="${MASTER:-local[4]}"
+PARTICOES="${PARTICOES:-4}"
 SAIDA="${SAIDA:-results/benchmark.csv}"
 REPETICOES="${REPETICOES:-3}"
 DATASETS="${DATASETS:-sentiment140 amazon_electronics}"
 TAMANHOS="${TAMANHOS:-10k 30k 50k 100k 150k}"
 ALGORITMOS="${ALGORITMOS:-countvectorizer tfidf}"
 LOG="${LOG:-results/benchmark.log}"
+
+if ! [[ "$PARTICOES" =~ ^[1-9][0-9]*$ ]]; then
+  echo "[ERRO] PARTICOES deve ser um inteiro >= 1 (recebido: '$PARTICOES')." >&2
+  exit 1
+fi
 
 read -r -a datasets <<< "$DATASETS"
 read -r -a tamanhos <<< "$TAMANHOS"
@@ -85,6 +94,7 @@ mkdir -p results
 
 echo "Java: $(java -version 2>&1 | head -1)"
 echo "sbt:  $(command -v sbt)"
+echo "Partições: $PARTICOES"
 echo "CPUs: $(nproc)"
 free -h
 
@@ -133,7 +143,7 @@ for ds in "${datasets[@]}"; do
         echo
         echo "[$contador/$total] $alg em $arquivo (repeticao $r)"
 
-        if ! sbt "runner/run $alg $arquivo $MASTER $SAIDA texto" 2>&1 | tee -a "$LOG"; then
+        if ! sbt "runner/run $alg $arquivo $MASTER $SAIDA texto $PARTICOES" 2>&1 | tee -a "$LOG"; then
           echo "[ERRO] A execucao falhou. Veja $LOG." >&2
           exit 1
         fi

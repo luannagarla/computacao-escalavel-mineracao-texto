@@ -1,21 +1,31 @@
 """
-Le results/benchmark.csv e gera um grafico por dataset em results/graficos/,
-com uma linha para cada algoritmo (eixo X = documentos, eixo Y = tempo).
+Compara o tempo de execucao com 1 e 4 particoes e gera um grafico por dataset
+em results/graficos/.
 
-Como cada ponto foi medido varias vezes, o grafico usa a media das repeticoes.
-Tambem salva results/resumo.csv com media e desvio padrao (util para o relatorio).
+Em cada grafico:
+  - a cor e o marcador identificam o algoritmo;
+  - a linha tracejada representa 1 particao;
+  - a linha continua representa 4 particoes.
+
+Por padrao, o script usa results/benchmark.csv como a execucao com 4 particoes
+e, como execucao com 1 particao, results/benchmark_p1.csv se ele existir ou o
+results/benchmark_antigo_*.csv mais recente (o backup criado por
+rodar_experimentos.sh antes do run paralelo).
 
 Uso (a partir da raiz do projeto):
   python scripts/gerar_graficos.py
+  python scripts/gerar_graficos.py --p1 results/benchmark_antigo_20261203_152642.csv --p4 results/benchmark.csv
 """
 
+import argparse
+import glob
 import os
 
 import matplotlib.pyplot as plt
 import pandas as pd
 
-CSV_RESULTADOS = "results/benchmark.csv"
 CSV_RESUMO = "results/resumo.csv"
+CSV_COMPARATIVO = "results/resumo_comparativo.csv"
 PASTA_GRAFICOS = "results/graficos"
 
 NOMES_DATASET = {
@@ -28,6 +38,21 @@ NOMES_ALGORITMO = {
     "tfidf": "TF-IDF",
 }
 
+CORES = {
+    "countvectorizer": "#1f77b4",
+    "tfidf": "#d62728",
+}
+
+MARCADORES = {
+    "countvectorizer": "o",
+    "tfidf": "s",
+}
+
+COLUNAS_TEMPO = {
+    1: "tempo_1_particao_s",
+    4: "tempo_4_particoes_s",
+}
+
 
 def extrair_prefixo_dataset(caminho):
     # "data/sentiment140_10k.csv" -> "sentiment140"
@@ -35,99 +60,223 @@ def extrair_prefixo_dataset(caminho):
     return nome_arquivo.rsplit("_", 1)[0]
 
 
-def main():
-    if not os.path.exists(CSV_RESULTADOS):
-        raise FileNotFoundError(f"Arquivo '{CSV_RESULTADOS}' nao encontrado. Rode os experimentos primeiro.")
+def localizar_p1_padrao():
+    # Se o run com 1 particao tiver sido salvo explicitamente, ele tem prioridade.
+    caminho_explicito = os.path.join("results", "benchmark_p1.csv")
+    if os.path.exists(caminho_explicito):
+        return caminho_explicito
 
-    os.makedirs(PASTA_GRAFICOS, exist_ok=True)
+    candidatos = glob.glob(os.path.join("results", "benchmark_antigo_*.csv"))
+    if not candidatos:
+        return None
+    return max(candidatos, key=os.path.getmtime)
 
-    df = pd.read_csv(CSV_RESULTADOS)
+
+def carregar_benchmark(caminho, particoes):
+    if not os.path.exists(caminho):
+        raise FileNotFoundError(f"Arquivo '{caminho}' nao encontrado.")
+
+    df = pd.read_csv(caminho)
+    obrigatorias = {"algoritmo", "dataset", "num_documentos", "tempo_s"}
+    faltando = obrigatorias - set(df.columns)
+    if faltando:
+        raise ValueError(f"'{caminho}' nao tem as colunas: {', '.join(sorted(faltando))}")
+
+    df = df.copy()
     df["prefixo_dataset"] = df["dataset"].apply(extrair_prefixo_dataset)
+    df["particoes"] = particoes
+    return df[["prefixo_dataset", "algoritmo", "num_documentos", "tempo_s", "particoes"]]
 
-    # Media e desvio padrao das repeticoes de cada ponto
-    resumo = (
-        df.groupby(["prefixo_dataset", "algoritmo", "num_documentos"])["tempo_s"]
-        .agg(["mean", "std", "count"])
-        .reset_index()
-        .rename(columns={"mean": "tempo_medio_s", "std": "desvio_s", "count": "repeticoes"})
+
+def montar_comparativo(resumo):
+    comparativo = resumo.pivot_table(
+        index=["prefixo_dataset", "algoritmo", "num_documentos"],
+        columns="particoes",
+        values="tempo_medio_s",
+    ).reset_index()
+    comparativo.columns.name = None
+
+    for particoes, coluna in COLUNAS_TEMPO.items():
+        if particoes not in comparativo.columns:
+            comparativo[particoes] = float("nan")
+    comparativo = comparativo.rename(columns=COLUNAS_TEMPO)
+    comparativo["speedup"] = (
+        comparativo[COLUNAS_TEMPO[1]] / comparativo[COLUNAS_TEMPO[4]]
     )
-    resumo.to_csv(CSV_RESUMO, index=False)
-    print(f"[OK] Tabela resumo salva em: {CSV_RESUMO}")
+    return comparativo.sort_values(
+        ["prefixo_dataset", "algoritmo", "num_documentos"]
+    ).reset_index(drop=True)
 
-    for prefixo, grupo in resumo.groupby("prefixo_dataset"):
-        fig, ax = plt.subplots(figsize=(9, 5.5))
 
-        # Guarda os pontos de cada tamanho de dataset para anotar depois de
-        # desenhar todas as linhas (assim da para posicionar os rotulos em
-        # funcao da altura relativa de cada valor).
-        pontos_por_tamanho = {}
+def anotar_ganho(ax, grupo):
+    """Mostra, no canto livre, o ganho obtido no maior tamanho de dataset."""
+    tamanho_max = grupo["num_documentos"].max()
+    linhas = grupo[grupo["num_documentos"] == tamanho_max]
 
-        for alg in ["countvectorizer", "tfidf"]:
-            dados = grupo[grupo["algoritmo"] == alg].sort_values("num_documentos")
+    partes = []
+    for alg in ["countvectorizer", "tfidf"]:
+        dados = linhas[linhas["algoritmo"] == alg]
+        if dados.empty:
+            continue
+        speedup = dados.iloc[0]["speedup"]
+        if pd.isna(speedup):
+            continue
+        valor = f"{speedup:.1f}".replace(".", ",")
+        partes.append(f"{NOMES_ALGORITMO[alg]}: {valor}×")
+
+    if not partes:
+        return
+
+    ax.text(
+        0.985,
+        0.035,
+        f"Ganho com 4 partições em {tamanho_max // 1000}k\n" + " · ".join(partes),
+        transform=ax.transAxes,
+        ha="right",
+        va="bottom",
+        fontsize=9,
+        color="#333333",
+        bbox=dict(
+            boxstyle="round,pad=0.35",
+            facecolor="white",
+            edgecolor="#cccccc",
+            alpha=0.95,
+        ),
+    )
+
+
+def desenhar_grafico(prefixo, grupo, pasta_saida):
+    fig, ax = plt.subplots(figsize=(9.5, 5.6))
+    tamanhos = sorted(grupo["num_documentos"].unique())
+
+    for alg in ["countvectorizer", "tfidf"]:
+        dados_alg = grupo[grupo["algoritmo"] == alg].sort_values("num_documentos")
+        if dados_alg.empty:
+            continue
+
+        cor = CORES.get(alg, "gray")
+        marcador = MARCADORES.get(alg, "o")
+
+        for particoes, estilo, rotulo in (
+            (1, "--", "1 partição"),
+            (4, "-", "4 partições"),
+        ):
+            coluna = COLUNAS_TEMPO[particoes]
+            dados = dados_alg.dropna(subset=[coluna])
             if dados.empty:
                 continue
 
-            (linha_grafico,) = ax.plot(
+            ax.plot(
                 dados["num_documentos"],
-                dados["tempo_medio_s"],
-                marker="o",
-                linewidth=2,
-                label=NOMES_ALGORITMO.get(alg, alg),
+                dados[coluna],
+                color=cor,
+                linestyle=estilo,
+                linewidth=2.0,
+                marker=marcador,
+                markersize=6,
+                markerfacecolor="white" if particoes == 1 else cor,
+                markeredgecolor=cor,
+                markeredgewidth=1.4,
+                label=f"{NOMES_ALGORITMO[alg]} — {rotulo}",
+                zorder=3,
             )
 
-            for _, linha in dados.iterrows():
-                pontos_por_tamanho.setdefault(linha["num_documentos"], []).append(
-                    (linha["tempo_medio_s"], linha_grafico.get_color())
-                )
+    valores = grupo[[COLUNAS_TEMPO[1], COLUNAS_TEMPO[4]]].to_numpy().ravel()
+    valores = valores[~pd.isna(valores)]
+    ax.set_ylim(0, valores.max() * 1.18)
 
-        # Para cada tamanho, o rotulo do maior valor fica acima do ponto e o do
-        # menor fica abaixo. Como as curvas sao quase coincidentes, rotulos
-        # empilhados no mesmo lado acabariam sobrepostos.
-        for tamanho, pontos in sorted(pontos_por_tamanho.items()):
-            for indice, (tempo, cor) in enumerate(sorted(pontos, reverse=True)):
-                if indice == 0:
-                    deslocamento, alinhamento = 9, "bottom"
-                else:
-                    deslocamento, alinhamento = -9, "top"
+    ax.set_xticks(tamanhos)
+    ax.set_xticklabels([f"{t // 1000}k" for t in tamanhos])
 
-                ax.annotate(
-                    f"{tempo:.2f}s",
-                    (tamanho, tempo),
-                    textcoords="offset points",
-                    xytext=(0, deslocamento),
-                    ha="center",
-                    va=alinhamento,
-                    fontsize=8,
-                    color=cor,
-                    bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.85),
-                )
+    titulo = NOMES_DATASET.get(prefixo, prefixo)
+    ax.set_title(
+        f"Escalabilidade: 1 partição vs. 4 partições\n{titulo}",
+        fontsize=12,
+        fontweight="bold",
+    )
+    ax.set_xlabel("Quantidade de documentos")
+    ax.set_ylabel("Tempo de execução médio (segundos)")
+    ax.grid(True, linestyle=":", linewidth=0.8, alpha=0.6)
+    ax.set_axisbelow(True)
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.legend(frameon=True, framealpha=0.95, loc="upper left", fontsize=9)
 
-        # Folga vertical para os rotulos sobre os pontos nao encostarem na borda
-        # (sem passar de zero, para o eixo nao mostrar tempo negativo)
-        tempos = grupo["tempo_medio_s"]
-        intervalo = tempos.max() - tempos.min()
-        ax.set_ylim(
-            max(0, tempos.min() - 0.12 * intervalo),
-            tempos.max() + 0.12 * intervalo,
+    anotar_ganho(ax, grupo)
+
+    fig.tight_layout()
+    caminho_png = os.path.join(pasta_saida, f"escalabilidade_{prefixo}.png")
+    fig.savefig(caminho_png, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"[OK] Grafico salvo em: {caminho_png}")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Gera um grafico por dataset comparando 1 e 4 particoes."
+    )
+    parser.add_argument(
+        "--p1",
+        help="CSV da execucao com 1 particao (padrao: benchmark_antigo_*.csv mais recente).",
+    )
+    parser.add_argument(
+        "--p4",
+        default="results/benchmark.csv",
+        help="CSV da execucao com 4 particoes (padrao: results/benchmark.csv).",
+    )
+    parser.add_argument(
+        "--saida",
+        default=PASTA_GRAFICOS,
+        help=f"Pasta dos graficos (padrao: {PASTA_GRAFICOS}).",
+    )
+    args = parser.parse_args()
+
+    caminho_p1 = args.p1 or localizar_p1_padrao()
+    if caminho_p1 is None:
+        raise FileNotFoundError(
+            "Nao encontrei um benchmark com 1 particao. "
+            "Passe o caminho com --p1 results/benchmark_antigo_<data>.csv."
         )
 
-        # Marcas do eixo X tiradas dos proprios dados (10k, 30k)
-        tamanhos = sorted(grupo["num_documentos"].unique())
-        ax.set_xticks(tamanhos)
-        ax.set_xticklabels([f"{t // 1000}k" for t in tamanhos])
+    print(f"[INFO] 1 partição: {caminho_p1}")
+    print(f"[INFO] 4 partições: {args.p4}")
 
-        titulo = NOMES_DATASET.get(prefixo, prefixo)
-        ax.set_title(f"Escalabilidade: CountVectorizer vs. TF-IDF\n{titulo}", fontsize=12, fontweight="bold")
-        ax.set_xlabel("Quantidade de documentos")
-        ax.set_ylabel("Tempo de execucao medio (segundos)")
-        ax.grid(True, linestyle="--", alpha=0.5)
-        ax.legend()
-        fig.tight_layout()
+    os.makedirs(args.saida, exist_ok=True)
 
-        caminho_png = os.path.join(PASTA_GRAFICOS, f"escalabilidade_{prefixo}.png")
-        fig.savefig(caminho_png, dpi=300, bbox_inches="tight")
-        plt.close(fig)
-        print(f"[OK] Grafico salvo em: {caminho_png}")
+    df = pd.concat(
+        [
+            carregar_benchmark(caminho_p1, 1),
+            carregar_benchmark(args.p4, 4),
+        ],
+        ignore_index=True,
+    )
+
+    resumo = (
+        df.groupby(["prefixo_dataset", "algoritmo", "num_documentos", "particoes"])[
+            "tempo_s"
+        ]
+        .agg(tempo_medio_s="mean", desvio_s="std", repeticoes="count")
+        .reset_index()
+        .sort_values(["prefixo_dataset", "algoritmo", "num_documentos", "particoes"])
+    )
+    resumo.to_csv(CSV_RESUMO, index=False, float_format="%.4f")
+    print(f"[OK] Tabela resumo salva em: {CSV_RESUMO}")
+
+    comparativo = montar_comparativo(resumo)
+
+    if comparativo[COLUNAS_TEMPO[1]].isna().all():
+        raise ValueError("O arquivo de 1 particao nao tem pontos em comum com o de 4 particoes.")
+    if comparativo[COLUNAS_TEMPO[4]].isna().all():
+        raise ValueError("O arquivo de 4 particoes nao tem pontos em comum com o de 1 particao.")
+
+    comparativo.to_csv(CSV_COMPARATIVO, index=False, float_format="%.4f")
+    print(f"[OK] Tabela comparativa salva em: {CSV_COMPARATIVO}")
+    print()
+    print(comparativo.round(3).to_string(index=False))
+    print()
+
+    for prefixo, grupo in comparativo.groupby("prefixo_dataset"):
+        desenhar_grafico(prefixo, grupo, args.saida)
 
 
 if __name__ == "__main__":

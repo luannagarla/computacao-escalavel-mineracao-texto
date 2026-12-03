@@ -14,18 +14,18 @@ import java.util.Locale
  * Ponto de entrada único dos experimentos de escalabilidade.
  *
  * Uso via sbt:
- *   sbt "runner/run <algoritmo> <caminho_csv> [master] [arquivo_saida] [coluna_texto]"
+ *   sbt "runner/run <algoritmo> <caminho_csv> [master] [arquivo_saida] [coluna_texto] [particoes]"
  *
  * Exemplos:
- *   sbt "runner/run tfidf data/dataset1_10k.csv local[4] results/resultados.csv texto"
- *   sbt "runner/run countvectorizer data/dataset1_10k.csv local[4] results/resultados.csv texto"
+ *   sbt "runner/run tfidf data/dataset1_10k.csv local[4] results/resultados.csv texto 4"
+ *   sbt "runner/run countvectorizer data/dataset1_10k.csv local[4] results/resultados.csv texto 4"
  */
 object BenchmarkApp {
 
   def main(args: Array[String]): Unit = {
     if (args.length < 2) {
       System.err.println(
-        "Uso: BenchmarkApp <algoritmo: countvectorizer|tfidf> <caminho_csv> [master=local[*]] [arquivo_saida=results/benchmark.csv] [coluna_texto=texto]"
+        "Uso: BenchmarkApp <algoritmo: countvectorizer|tfidf> <caminho_csv> [master=local[*]] [arquivo_saida=results/benchmark.csv] [coluna_texto=texto] [particoes=1]"
       )
       sys.exit(1)
     }
@@ -35,6 +35,13 @@ object BenchmarkApp {
     val master        = if (args.length >= 3 && args(2).trim.nonEmpty) args(2).trim else "local[*]"
     val outputPath    = if (args.length >= 4 && args(3).trim.nonEmpty) args(3).trim else "results/benchmark.csv"
     val textColumn    = if (args.length >= 5 && args(4).trim.nonEmpty) args(4).trim else CsvDocumentReader.DefaultTextColumn
+    val partitions    = if (args.length >= 6 && args(5).trim.nonEmpty) {
+      val parsed = args(5).trim.toInt
+      require(parsed >= 1, s"Número de partições inválido: $parsed")
+      parsed
+    } else {
+      1
+    }
 
     val algorithm: TextMiningAlgorithm = algorithmName match {
       case "countvectorizer" | "cv" => new CountVectorizerAlgorithm()
@@ -45,21 +52,31 @@ object BenchmarkApp {
         )
     }
 
+    // Com mais de uma partição, o defaultPartitioner do Spark também precisa
+    // saber quantas partições usar nos shuffles. Sem essa configuração, o modo
+    // local mantém os shuffles em uma partição mesmo com N threads disponíveis.
+    val sparkConfig = Map("spark.ui.enabled" -> "false") ++
+      (if (partitions > 1) Map("spark.default.parallelism" -> partitions.toString) else Map.empty[String, String])
+
     // 1. Cria a SparkSession ANTES de qualquer medição
     val spark = SparkSessionFactory.local(
       appName = s"benchmark-${algorithm.name}",
       master = master,
-      config = Map("spark.ui.enabled" -> "false")
+      config = sparkConfig
     )
 
     try {
-      // 2. Lê os documentos e materializa o RDD na memória antes de ligar o cronômetro
-      val documents = CsvDocumentReader
+      // 2. Lê os documentos e materializa o RDD na memória antes de ligar o cronômetro.
+      // O repartition também fica fora do cronômetro: ele só prepara a entrada.
+      val baseDocuments = CsvDocumentReader
         .readDocuments(spark, csvPath, textColumn = textColumn)
-        .cache()
+
+      val documents =
+        (if (partitions > 1) baseDocuments.repartition(partitions) else baseDocuments).cache()
 
       val totalDocs = documents.count()
-      println(s"[INFO] Base '$csvPath' carregada com $totalDocs documentos (master: $master).")
+      println(s"[INFO] Base '$csvPath' carregada com $totalDocs documentos " +
+        s"(${documents.getNumPartitions} partições, master: $master).")
 
       // 3. Inicia o cronômetro, executa fitTransform e força materialização dos vetores
       val startTimeNs = System.nanoTime()
