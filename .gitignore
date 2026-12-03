@@ -17,6 +17,11 @@ results/*
 !results/.gitkeep
 scripts/output/
 
+# Python
+.venv/
+__pycache__/
+*.pyc
+
 # Logs e arquivos locais
 *.log
 .DS_Store

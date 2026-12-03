@@ -3,7 +3,8 @@
 | Script | O que faz |
 |---|---|
 | `preparar_datasets.py` | Baixa o Sentiment140 e o Amazon Reviews (Electronics) e gera 10 CSVs em `data/` (5 tamanhos para cada dataset) |
-| `rodar_experimentos.ps1` | Roda os dois algoritmos em todos os arquivos, 3 vezes cada, e salva os tempos em `results/benchmark.csv` |
+| `rodar_experimentos.ps1` | Roda os dois algoritmos em todos os arquivos, 3 vezes cada, e salva os tempos em `results/benchmark.csv` (Windows) |
+| `rodar_experimentos.sh` | Equivalente Linux/macOS do `.ps1`; use este no Linux |
 | `gerar_graficos.py` | Gera um gráfico por dataset em `results/graficos/` e a tabela `results/resumo.csv` |
 
 ## Pré-requisitos
@@ -26,6 +27,21 @@ Antes do passo 1, baixe pelo navegador o arquivo do Sentiment140 e coloque-o
 <https://cs.stanford.edu/people/alecmgo/trainingandtestdata.zip>
 O download automático desse arquivo falha por um problema no certificado SSL
 do site de Stanford; pelo navegador funciona normalmente.
+
+No **Linux/macOS** (a partir da raiz do projeto):
+
+```bash
+# 1. Gerar os dados (precisa de internet; roda uma vez)
+.venv/bin/python scripts/preparar_datasets.py
+
+# 2. Rodar os experimentos (demora; não usar o computador durante)
+./scripts/rodar_experimentos.sh
+
+# 3. Gerar os gráficos
+.venv/bin/python scripts/gerar_graficos.py
+```
+
+No **Windows**:
 
 ```powershell
 # 1. Gerar os dados (precisa de internet; roda uma vez)

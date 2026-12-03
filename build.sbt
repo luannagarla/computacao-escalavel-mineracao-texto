@@ -56,6 +56,12 @@ lazy val commonSettings = Seq(
   // Rodar a aplicação em uma JVM separada deixa o heap e as flags do Spark
   // explícitos e evita que o processo do sbt interfira nas medições.
   Compile / run / fork := true,
+  // Em sbt 1.x, `run` com fork usa o diretório do subprojeto como cwd.
+  // Fixamos na raiz do build para que caminhos relativos (data/..., results/...)
+  // funcionem como nos exemplos do README e nos scripts de experimentos.
+  Compile / run / baseDirectory := (LocalRootProject / baseDirectory).value,
+  Compile / run / forkOptions := (Compile / run / forkOptions).value
+    .withWorkingDirectory((LocalRootProject / baseDirectory).value),
   Compile / run / javaOptions ++= sparkJvmOptions,
   // Testes com Spark precisam de JVM separada; executá-los em paralelo
   // criaria várias SparkSessions disputando a mesma máquina.
